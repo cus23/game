@@ -1,12 +1,22 @@
 const $=id=>document.getElementById(id);
 const STORE='ikeDay_attendance_v2';
-const START='2026-05-08';
+const APP_CONFIG={
+  attendanceStart:'2026-05-08',
+  subscriptionStart:'2026-05-09',
+  firstStatsYear:2026,
+  attendanceMigrations:[
+    {version:4,dates:['2026-08-20']},
+    {version:5,dates:['2026-11-14']},
+    {version:6,dates:['2026-11-17','2026-11-24']},
+    {version:7,dates:['2026-11-27','2026-11-29']}
+  ]
+};
 const te=new TextEncoder(),td=new TextDecoder();
 const PASSWORD_CHECK='15WclAORKD85Z3ymfYxpJbqbJ1obv4WDSf1OP9hzzQk=';
 const SEED_DATA={"salt":"nLqy2rUtg/0x0szn3bXceg==","iv":"uwNJ1nGIfzHqHCyj","ciphertext":"HzCYncEb0R00XJRfTUjKtPzXnkqvrph+DPz1DuLbvMB8S4x9odJSufGFb4dDsw5Z1DGmkUaD+gkGaFpPcz61nINxMtQOWlSgHCiGUuNsq8QaqWYZQ6Q+NciyorqIMN2XtkninnPw3EtaVzWUvp7mtY8tO4VGcep3NHVhxhQqTRepUy7iD3VCR2wY9OwD+GV6cd4Fi0lqCZG7+kgHcFqr/oIHy+WPXm62zn86nO6V5ydxjVjpkKr/gO5hFaoBF5krNyzTurqv/x9u1onvcF6NyUtJN/v8RQ7ie+/2fzSAJ4XVWM86jJhji93vraCHIl90TBbsBDRW2k+4zXTYMMzuqv8Q2w8f5ZAYmUWuk/IBdUVSdiKU3aoNOp+YLgW0fd1n3FPYoUIvOzCKBh3ry4PWaeFKT7pAjimJ4AgKuPdOrrnbTehvuNCS6tc0iN4u0o68812Yj1SUWFAHqwY+IAtCXs9VA13PtSWyiY5Gkym24JvwStha9vqSKEe+HI19vcAb7uOw2TVHITeLoL63XLprvr45qNobMG30cV4dDm8LU9Ja3XzNayyzBaJb6KiQzKX3nxYN9S9Sh8qlCwQGE8w44PPwips1EZ5zZTZwCzlyHjk+Wm898kjQ5awqymzRgVRPAeyg7Vjw4GVI937zMl4Lp1zIU2e1p0E4YdvfseQiG+Q2hSFrpI79q31y8rASTpUN9km9RnWC/EPUeHmKVSHMsf3BmW0N0rHqnRzZhG6K1FOIs5qpXWW9XLQhrhWhnjqTa8S28AoxoQJEtee3MiOryG0eNINEJQVu/QzXqxvGu3++/6m0UzqOMTZMnXGjzyRcGz2A33t+hV1rFp6YhYiDiV2UnH/Z0u+NrXXFXTHeZKGo9UOM5RRozPdNoaBxMqpSyH+tEr1rWwyod+Z49741HcvXiY9fUBdoUiT7GNK88LSyT/cuwORffuXYl2RpxxG0OmVvs671RmXA4UUleAQGDwAKRSIlkbKf9oyVCH4zJcuQKu9UKFUzoFcFW0TVUbx4BtRrynz+FpK1BBxxvV8sGf53YPA7RK04NlWEm0IgYyTZ0t+r/3csOGky8mwNrXv9Rn0o3uEvBl3/A607QMCSTUtLl9KPA/r30tpNSAgUpwaGJf/N9tKo2wkarKGVVAlw28H8hHcRzNYrOFRoDp2Pe/BF6A62UJb/aYRvMVzYH32OUSirwoeO4mCrBdzQvFhNQCfSYI0/WkbBia8TgguUj8rqmrWov3hmuAFiaQgsgK9GpBTmw98+vVMW+I6+LKDjthC7e3vDHKFornFscomScg=="};
 let records={},key=null,view=new Date(),selected=null,salt=null,sessionPassword="",seedVersion=0;
 let statsYear=new Date().getFullYear();
-const FIRST_STATS_YEAR=2026;
+const FIRST_STATS_YEAR=APP_CONFIG.firstStatsYear;
 
 function b64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes)))}
 function unb64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
@@ -46,18 +56,12 @@ async function applySeedIfNeeded(){
     for(const date of seed.dates){if(records[date]!=='yes'){records[date]='yes';changed=true}}
     seedVersion=3;changed=true;
   }
-  if(seedVersion<4){
-    if(records['2026-08-20']!=='yes'){records['2026-08-20']='yes';changed=true}
-    seedVersion=4;changed=true;
-  }
-  if(seedVersion<5){
-    if(records['2026-11-14']!=='yes'){records['2026-11-14']='yes';changed=true}
-    seedVersion=5;changed=true;
-  }
-  if(seedVersion<6){
-    if(records['2026-11-17']!=='yes'){records['2026-11-17']='yes';changed=true}
-    if(records['2026-11-24']!=='yes'){records['2026-11-24']='yes';changed=true}
-    seedVersion=6;changed=true;
+  for(const migration of APP_CONFIG.attendanceMigrations){
+    if(seedVersion>=migration.version)continue;
+    for(const date of migration.dates){
+      if(records[date]!=='yes'){records[date]='yes';changed=true}
+    }
+    seedVersion=migration.version;changed=true;
   }
   if(changed)await persist();
 }
@@ -95,7 +99,8 @@ function render(){
 }
 function renderSubscriptionDays(){
   const now=new Date();
-  const startDate=Date.UTC(2026,4,9);
+  const [startYear,startMonth,startDay]=APP_CONFIG.subscriptionStart.split('-').map(Number);
+  const startDate=Date.UTC(startYear,startMonth-1,startDay);
   const todayUTC=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
   const subscriptionDays=Math.max(1,Math.floor((todayUTC-startDate)/86400000)+1);
   $('subscriptionDays').textContent='+'+subscriptionDays;
@@ -179,7 +184,7 @@ function renderCalendar(){
     const marked=records[date]==='yes';
     const button=document.createElement('button');
     button.type='button';button.className='day'+(marked?' yes':'')+(selected===date?' selected':'')+(date===today()?' today':'');
-    button.disabled=date<START||date>today();
+    button.disabled=date<APP_CONFIG.attendanceStart||date>today();
     button.setAttribute('aria-label',date+(marked?' 有來':' 未標記'));
     button.innerHTML='<span class="num">'+day+'</span><span class="mark">'+(marked?'🐾':'')+'</span>';
     button.addEventListener('click',()=>{selected=date;render()});
