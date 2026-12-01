@@ -8,7 +8,8 @@ const APP_CONFIG={
     {version:4,dates:['2026-08-20']},
     {version:5,dates:['2026-11-14']},
     {version:6,dates:['2026-11-17','2026-11-24']},
-    {version:7,dates:['2026-11-27','2026-11-29']}
+    {version:7,dates:['2026-11-27','2026-11-29']},
+    {version:8,dates:['2026-12-01']}
   ]
 };
 const te=new TextEncoder(),td=new TextDecoder();
